@@ -10,7 +10,6 @@ import {
   EnvelopeIcon,
 } from "@phosphor-icons/react";
 import { sendEmail } from "./email-actions";
-import MainButton from "@/lib/ui/MainButton";
 
 export default function ContactPage() {
   const [isPending, startTransition] = useTransition();
