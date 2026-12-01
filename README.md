@@ -1,36 +1,79 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Pléhbánós
 
-## Getting Started
+Webshop és bemutatkozó oldal egy kaposvári bádogos mesternek, aki a szolgáltatásai mellett kézműves termékeket is árul. Az oldal Kaposvár és Somogy megye ügyfeleit célozza.
 
-First, run the development server:
+## Röviden a működésről
+
+- **Fizetés:** kizárólag utánvét. Online fizetés nincs, így nincs fizetési szolgáltató és nincs vele járó adminisztráció.
+- **Rendeléskezelés:** a rendelések az admin felületen futnak be. A mester kézzel dolgozza fel őket, és adja át a futárnak.
+- **Számlázás:** a számlát a mester állítja ki kézzel, és a csomagba teszi. A webshop nem generál számlát.
+- **Kapcsolat:** az árajánlatkérő űrlap az adatbázisba menti az üzenetet, és e-mailben értesíti a mestert. A válasz közvetlenül az érdeklődőnek megy (`replyTo`).
+
+Ez a felépítés szándékosan egyszerű: egy egyszemélyes vállalkozáshoz igazodik, nem egy nagy webáruházhoz.
+
+## Stack
+
+| Terület      | Eszköz                                                    |
+| ------------ | --------------------------------------------------------- |
+| Framework    | Next.js 16 (App Router), React 19, TypeScript             |
+| Stílus       | Tailwind CSS 4                                            |
+| Adatbázis    | PostgreSQL + Drizzle ORM                                  |
+| Autentikáció | Better Auth (admin felület)                               |
+| Képtárolás   | Cloudflare R2 (S3-kompatibilis API, `@aws-sdk/client-s3`) |
+| E-mail       | Resend                                                    |
+| Validáció    | Zod                                                       |
+| Tesztelés    | Vitest                                                    |
+
+## Felépítés
+
+- A backend logika **server actionökben** van (`actions.ts`), az őket használó oldal mellett. Külön API route-ok nincsenek.
+- Az adatbázis-kapcsolat és a Drizzle séma a `lib/db` alatt található.
+- A tesztek a tesztelt fájl mellett vannak (`email-actions.ts` → `email-actions.test.ts`).
+
+## Indítás lokálisan
+
+**Követelmény:** Node.js 24, futó PostgreSQL.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Adatbázis-migráció, majd indítás:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npx drizzle-kit migrate
+npm run dev
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Az oldal ezután a `http://localhost:3000` címen érhető el.
 
-## Learn More
+## Scriptek
 
-To learn more about Next.js, take a look at the following resources:
+| Parancs         | Leírás               |
+| --------------- | -------------------- |
+| `npm run dev`   | Fejlesztői szerver   |
+| `npm run build` | Production build     |
+| `npm start`     | A build futtatása    |
+| `npm run lint`  | ESLint               |
+| `npm test`      | Vitest, watch módban |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Tesztelés
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Unit tesztek Vitesttel. A külső függőségeket (adatbázis, Resend) a tesztek mockolják, így futtatásukhoz nem kell adatbázis, és nem mennek ki valódi e-mailek.
 
-## Deploy on Vercel
+```bash
+npm test                # watch mód
+npx vitest run          # egyszeri futtatás (pl. CI-ban)
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+A kapcsolatfelvételi action tesztjei például ezt ellenőrzik:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- hibás inputnál nincs mentés és nincs küldés,
+- sikeres beküldésnél jó adatokkal hívódik a DB és a Resend,
+- adatbázis-hiba esetén nem megy ki e-mail,
+- a felhasználói input escape-elve kerül az e-mail HTML-be.
+
+## Üzemeltetés
+
+A production környezet egy VPS saját domainnel, Cloudflare mögött (CDN, botvédelem). A rendelésleadás, a rendeléslemondás és az e-mail-küldés rate limittel védett.
